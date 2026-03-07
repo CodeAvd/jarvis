@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-v1"
+version = "0.1.0"
+description = "Telegram-first personal assistant with Obsidian memory."
+readme = "README_JARVIS.md"
+requires-python = ">=3.11"
+dependencies = [
+  "aiogram>=3.22.0",
+  "chromadb>=1.0.21",
+  "fastapi>=0.116.0",
+  "instructor>=1.11.3",
+  "litellm>=1.76.0",
+  "pydantic-settings>=2.10.0",
+  "pydantic>=2.11.0",
+  "pyyaml>=6.0.2",
+  "uvicorn>=0.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.4.1",
+]
+
+[project.scripts]
+jarvis-api = "jarvis.main:run"
+jarvis-bot = "jarvis.telegram.bot:main"
+jarvis-seed-import = "jarvis.scripts.seed_importer:main"
+jarvis-config-check = "jarvis.scripts.config_check:main"
+jarvis-planner-smoke = "jarvis.scripts.planner_smoke:main"
+
+[tool.setuptools.packages.find]
+include = ["jarvis*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
