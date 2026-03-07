@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from jarvis.llm_router import LLMRouter
-from jarvis.schemas import ConversationState, ConversationStateType, IntentType, SuggestedActionType
+from jarvis.schemas import ConversationState, ConversationStateType, IntentType, PlanEditOperation, SuggestedActionType
 from jarvis.safety_service import SafetyService
 
 
@@ -49,3 +49,37 @@ def test_free_text_mutates_tomorrow_plan(orchestrator, store):
     assert plan is not None
     assert plan.recovery_mode is True
     assert any("Go" in item or "go" in item.lower() for item in plan.top_3)
+
+
+def test_router_builds_plan_edit_from_modify_context(gateway):
+    router = LLMRouter(gateway)
+
+    decision = router.route_plan_edit(
+        "сократи на 30 минут",
+        {
+            "operation": PlanEditOperation.SHORTEN,
+            "action_id": "daily/2026-03-07:action:1",
+            "action_label": "Go Sprint",
+        },
+    )
+
+    assert decision.operation == PlanEditOperation.SHORTEN
+    assert decision.duration_delta_minutes == 30
+    assert decision.requires_confirmation is False
+
+
+def test_help_like_query_routes_to_general_query(gateway):
+    router = LLMRouter(gateway)
+
+    decision = router.route("привет, что умеешь?")
+
+    assert decision.primary_intent == IntentType.GENERAL_QUERY
+    assert "general_help_query" in decision.entity_hints
+
+
+def test_productive_signal_beats_help_like_opening(gateway):
+    router = LLMRouter(gateway)
+
+    decision = router.route("привет, давай завтра перенесем Go")
+
+    assert decision.primary_intent == IntentType.SCHEDULE_UPDATE

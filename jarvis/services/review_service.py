@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import date
+from pathlib import Path
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
 from ..config import Settings
 from ..llm_gateway import LLMGateway
-from ..schemas import ReviewNote, WeeklyReviewNote
+from ..schemas import ReviewNote, WeeklyHypothesis, WeeklyReviewNote
 
 
 class _ReviewResponse(BaseModel):
@@ -25,6 +26,10 @@ class _WeeklyReviewResponse(BaseModel):
     wins: list[str] = Field(default_factory=list)
     blockers: list[str] = Field(default_factory=list)
     carry_over: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    hypotheses: list[WeeklyHypothesis] = Field(default_factory=list)
+    linked_days: list[str] = Field(default_factory=list)
+    non_negotiables: list[str] = Field(default_factory=list)
     summary: str = ""
     focus_update: str = ""
 
@@ -62,11 +67,18 @@ class ReviewService:
             **payload,
         )
 
-    def weekly_review(self, review_notes: list[ReviewNote]) -> WeeklyReviewNote | None:
+    def weekly_review(
+        self,
+        review_notes: list[ReviewNote],
+        *,
+        hard_constraints: list[str] | None = None,
+    ) -> WeeklyReviewNote | None:
         if not review_notes:
             return None
         ordered = sorted(review_notes, key=lambda note: note.review_date)[-7:]
-        payload = self._heuristic_weekly(ordered)
+        constraints = [item for item in (hard_constraints or []) if item][:5]
+        plan_excerpt = self._workspace_plan_excerpt()
+        payload = self._heuristic_weekly(ordered, constraints)
         if self.gateway.is_available():
             try:
                 response = self.gateway.complete_structured(
@@ -74,15 +86,26 @@ class ReviewService:
                         {
                             "role": "system",
                             "content": (
-                                "Summarize the last 7 daily reviews into weekly wins, blockers, carry over, "
-                                "a concise summary and one focus_update."
+                                "You are a hard-mentor weekly strategist. "
+                                "Be direct, analytical, and unsentimental about repeated gaps, but never insulting, diagnostic, or shaming. "
+                                "Find concrete gaps between plans and reality, then return exactly 3 hypotheses for next week. "
+                                "Each hypothesis must include observation, experiment, success_metric, risk, and related_days. "
+                                "Also return 1 main focus_update and 1-3 non_negotiables."
                             ),
                         },
                         {
                             "role": "user",
-                            "content": "\n\n".join(
-                                f"Date: {note.review_date}\nWins: {note.wins}\nBlockers: {note.blockers}\nCarry over: {note.carry_over}\nTomorrow: {note.tomorrow_adjustment}"
-                                for note in ordered
+                            "content": (
+                                f"Hard constraints: {constraints}\n"
+                                f"PLAN.md excerpt: {plan_excerpt}\n\n"
+                                + "\n\n".join(
+                                    f"Date: {note.review_date}\n"
+                                    f"Wins: {note.wins}\n"
+                                    f"Blockers: {note.blockers}\n"
+                                    f"Carry over: {note.carry_over}\n"
+                                    f"Tomorrow: {note.tomorrow_adjustment}"
+                                    for note in ordered
+                                )
                             ),
                         },
                     ],
@@ -92,7 +115,7 @@ class ReviewService:
                 )
                 payload = response.model_dump()
             except Exception:
-                payload = self._heuristic_weekly(ordered)
+                payload = self._heuristic_weekly(ordered, constraints)
         return WeeklyReviewNote(
             id=f"weekly/{uuid4().hex[:12]}",
             source="system",
@@ -117,28 +140,83 @@ class ReviewService:
             "tomorrow_adjustment": "Сделай день легче и начни с самого короткого шага.",
         }
 
-    @staticmethod
-    def _heuristic_weekly(review_notes: list[ReviewNote]) -> dict[str, object]:
+    def _heuristic_weekly(
+        self,
+        review_notes: list[ReviewNote],
+        hard_constraints: list[str],
+    ) -> dict[str, object]:
         wins = Counter(item for note in review_notes for item in note.wins)
         blockers = Counter(item for note in review_notes for item in note.blockers)
         carry_over = Counter(item for note in review_notes for item in note.carry_over)
         top_wins = [item for item, _ in wins.most_common(3)] or ["Ты регулярно фиксировал состояние и не терял контекст."]
-        top_blockers = [item for item, _ in blockers.most_common(3)]
+        top_blockers = [item for item, _ in blockers.most_common(3)] or ["Неделя была слишком размазанной и без стабильного ритма."]
         top_carry = [item for item, _ in carry_over.most_common(3)]
+        linked_days = [note.review_date for note in review_notes]
+        gaps = [
+            f"Паттерн повторяется: `{top_blockers[0]}` мешал чаще, чем реально закрывались приоритеты.",
+            "Фокус недели распадался быстрее, чем появлялись новые обязательства.",
+            "Carry-over накапливался быстрее, чем исчезали старые хвосты.",
+        ]
+        if hard_constraints:
+            gaps.append(f"Часть перегруза создавали жёсткие ограничения: {hard_constraints[0]}")
+        hypotheses = [
+            WeeklyHypothesis(
+                title="Срезать вечерний перегруз",
+                observation=top_blockers[0],
+                experiment="Остановить тяжёлую работу за 90 минут до сна и оставить только короткий shutdown-ритуал.",
+                success_metric="Средняя энергия утром >= 6/10 минимум в 4 дня недели.",
+                risk="Может появиться тревога из-за недоделанных задач.",
+                related_days=linked_days[:3],
+            ),
+            WeeklyHypothesis(
+                title="Один реальный фокус вместо трёх воображаемых",
+                observation="Carry-over сигналит, что задач больше, чем реальной ёмкости.",
+                experiment="Каждое утро выбирать один deep-work приоритет, остальные держать как backup.",
+                success_metric="Не меньше 4 дней недели с закрытым главным фокусом.",
+                risk="Будет психологически тяжело отказываться от второстепенных целей.",
+                related_days=linked_days[2:5] or linked_days[:2],
+            ),
+            WeeklyHypothesis(
+                title="Recovery как обязательство, а не награда",
+                observation="Энергия падает раньше, чем ты успеваешь перестроить день.",
+                experiment="При энергии <= 4 автоматически включать recovery-first и не спорить с этим решением.",
+                success_metric="Не больше 2 дней подряд с провалом по плану.",
+                risk="Появится соблазн назвать это слабостью и сорвать протокол.",
+                related_days=linked_days[-3:],
+            ),
+        ]
         focus_update = (
-            f"Главный фокус недели: снять системный блокер `{top_blockers[0]}`."
-            if top_blockers
-            else "Продолжай текущий вектор ещё неделю и не добавляй новых обязательств."
+            f"Главный weekly focus: убрать системный разрыв вокруг `{top_blockers[0]}` и не разменивать неделю на новые обещания."
         )
         summary = (
             f"За неделю было {len(review_notes)} review notes. "
-            f"Повторяющиеся wins: {', '.join(top_wins[:2])}. "
-            f"Повторяющиеся blockers: {', '.join(top_blockers[:2]) or 'нет явных блокеров'}."
+            f"Сильный сигнал: {top_blockers[0]}. "
+            f"Повторяющийся плюс: {top_wins[0]}."
         )
         return {
             "wins": top_wins,
             "blockers": top_blockers,
             "carry_over": top_carry,
+            "gaps": gaps[:3],
+            "hypotheses": hypotheses,
+            "linked_days": linked_days,
+            "non_negotiables": [
+                "Не добавлять новый deep-work трек, пока текущий не стабилизирован.",
+                "При низкой энергии урезать план, а не докручивать вину.",
+                "Держать один главный weekly focus без параллельного распыления.",
+            ],
             "summary": summary,
             "focus_update": focus_update,
         }
+
+    def _workspace_plan_excerpt(self) -> str:
+        candidates = [
+            self.settings.repo_root / "PLAN.md",
+            Path("/Users/grisaavdeev/study/PLAN.md"),
+        ]
+        for path in candidates:
+            if not path.exists():
+                continue
+            text = path.read_text(encoding="utf-8")
+            return " ".join(text.split())[:800]
+        return ""

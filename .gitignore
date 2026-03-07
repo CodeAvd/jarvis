@@ -21,6 +21,7 @@ __pycache__/
 .coverage
 .env
 .env.*
+!.env.example
 *.egg-info/
 build/
 

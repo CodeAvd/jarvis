@@ -65,6 +65,9 @@ class ConversationStateType(str, Enum):
     AWAITING_CONFIRMATION = "awaiting_confirmation"
     AWAITING_REVIEW_SCORE = "awaiting_review_score"
     AWAITING_TEXT = "awaiting_text"
+    AWAITING_MODIFY_CHOICE = "awaiting_modify_choice"
+    AWAITING_MODIFY_INPUT = "awaiting_modify_input"
+    AWAITING_MODIFY_CONFIRM = "awaiting_modify_confirm"
 
 
 class Severity(str, Enum):
@@ -93,6 +96,13 @@ class SuggestedActionType(str, Enum):
     CREATE_TASK = "create_task"
     APPEND_REVIEW_CONTEXT = "append_review_context"
     UPDATE_HABIT_STATE = "update_habit_state"
+
+
+class PlanEditOperation(str, Enum):
+    MOVE_TOMORROW = "move_tomorrow"
+    SHORTEN = "shorten"
+    SPLIT = "split"
+    REMOVE = "remove"
 
 
 class TimeBlock(BaseModel):
@@ -199,8 +209,21 @@ class WeeklyReviewNote(BaseNote):
     wins: list[str] = Field(default_factory=list)
     blockers: list[str] = Field(default_factory=list)
     carry_over: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    hypotheses: list["WeeklyHypothesis"] = Field(default_factory=list)
+    linked_days: list[str] = Field(default_factory=list)
+    non_negotiables: list[str] = Field(default_factory=list)
     summary: str = ""
     focus_update: str = ""
+
+
+class WeeklyHypothesis(BaseModel):
+    title: str
+    observation: str
+    experiment: str
+    success_metric: str
+    risk: str
+    related_days: list[str] = Field(default_factory=list)
 
 
 class ProfileFact(BaseNote):
@@ -278,6 +301,28 @@ class UsageEvent(BaseModel):
     estimated_cost_usd: float = 0.0
     created_at: datetime = Field(default_factory=utc_now)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class PlanEditDecision(BaseModel):
+    operation: PlanEditOperation
+    target_action_id: str
+    target_date: str | None = None
+    duration_delta_minutes: int | None = None
+    split_parts: list[str] = Field(default_factory=list)
+    replacement_label: str | None = None
+    requires_confirmation: bool = False
+    rationale: str = ""
+
+
+class PlanModificationProposal(BaseModel):
+    plan_id: str
+    action_id: str
+    summary: str
+    updated_top_3: list[str] = Field(default_factory=list)
+    updated_time_blocks: list[TimeBlock] = Field(default_factory=list)
+    updated_admin_tasks: list[str] = Field(default_factory=list)
+    blocked_by_hard_constraint: bool = False
+    warning: str | None = None
 
 
 class StoredTask(BaseModel):

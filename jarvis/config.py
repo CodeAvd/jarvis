@@ -28,9 +28,12 @@ class Settings(BaseSettings):
     router_model: str = "meta-llama/llama-3.1-8b-instruct"
     planner_model: str = "google/gemini-3.1-flash-lite-preview"
     review_model: str = "google/gemini-3.1-flash-lite-preview"
-    weekly_model: str = "anthropic/claude-3.5-sonnet"
+    weekly_model: str = "anthropic/claude-4.6-sonnet"
     fallback_model: str = "google/gemini-3.1-flash-lite-preview"
     embed_model: str = "local://hash-embedding"
+    voice_feature_enabled: bool = False
+    openai_api_key: str = ""
+    transcription_model: str = "gpt-4o-mini-transcribe"
     obsidian_vault_path: Path = Field(
         default=Path("/Users/grisaavdeev/Documents/Obsidian Vault")
     )
@@ -40,6 +43,7 @@ class Settings(BaseSettings):
     chroma_path: Path = Field(default_factory=lambda: _repo_root() / ".data" / "chroma")
     logs_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "logs")
     backups_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "backups")
+    audio_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "audio")
     retry_queue_path: Path = Field(
         default_factory=lambda: _repo_root() / ".data" / "retry_queue.jsonl"
     )
@@ -59,6 +63,7 @@ class Settings(BaseSettings):
         self.chroma_path.mkdir(parents=True, exist_ok=True)
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         self.backups_dir.mkdir(parents=True, exist_ok=True)
+        self.audio_dir.mkdir(parents=True, exist_ok=True)
         self.obsidian_namespace_path.mkdir(parents=True, exist_ok=True)
 
     @property

@@ -70,7 +70,7 @@ class ObsidianSync:
             return namespace / "Reviews" / f"{review_date}-{note.id.replace('/', '_')}.md"
         if note.type == NoteType.WEEKLY_REVIEW_NOTE:
             week_start = getattr(note, "week_start", note.id.replace("weekly/", ""))
-            return namespace / "Reviews" / "Weekly" / f"{week_start}-{note.id.replace('/', '_')}.md"
+            return namespace / "Weekly" / f"{week_start}-{note.id.replace('/', '_')}.md"
         if note.type == NoteType.PROFILE_FACT:
             category = self._slugify(getattr(note, "category", "general"))
             field_name = self._slugify(getattr(note, "field_name", note.id))
@@ -124,6 +124,7 @@ class ObsidianSync:
             append_jsonl(
                 self.settings.retry_queue_path,
                 {
+                    "queued_at": time.time(),
                     "relative_path": str(relative_path),
                     "reason": str(exc),
                     "frontmatter": note.frontmatter(),
@@ -167,7 +168,7 @@ class ObsidianSync:
         if note.type == NoteType.REVIEW_NOTE:
             return "# Review\n\n## Wins\n\n## Blockers\n"
         if note.type == NoteType.WEEKLY_REVIEW_NOTE:
-            return "# Weekly Review\n\n## Summary\n\n## Focus Update\n"
+            return "# Weekly Review\n\n## Gaps\n\n## Hypotheses\n\n## Focus Update\n"
         if note.type == NoteType.PROFILE_FACT:
             value = getattr(note, "field_value", "")
             return f"# {getattr(note, 'field_name', 'Profile Fact')}\n\n{value}\n"

@@ -11,7 +11,18 @@ from pydantic import BaseModel, Field, ValidationError
 from ..config import Settings
 from ..db_sqlite import SQLiteStore
 from ..llm_gateway import LLMGateway
-from ..schemas import DailyPlan, MemoryExtraction, PlanAction, PlanActionStatus, SuggestedActionType, TaskStatus, TimeBlock
+from ..schemas import (
+    DailyPlan,
+    MemoryExtraction,
+    PlanAction,
+    PlanActionStatus,
+    PlanEditDecision,
+    PlanEditOperation,
+    PlanModificationProposal,
+    SuggestedActionType,
+    TaskStatus,
+    TimeBlock,
+)
 from ..utils.jsonl import append_jsonl
 
 
@@ -85,9 +96,13 @@ class PlannerService:
         target_date = target_date or date.today()
         existing_plan = self.store.get_daily_plan(f"daily/{target_date.isoformat()}")
         if energy_score is None and existing_plan is not None:
-            return PlannerGenerationResult(ok=True, plan=existing_plan, source="stored")
+            return PlannerGenerationResult(
+                ok=True,
+                plan=self._ensure_actions(existing_plan.model_copy(deep=True)),
+                source="stored",
+            )
         resolved_energy_score = self._resolve_energy_score(target_date=target_date, energy_score=energy_score)
-        hard_constraints = self._load_hard_constraints()
+        hard_constraints = self.load_hard_constraints()
         pending_tasks = [task.title for task in self.store.list_open_tasks()[:5]]
         recent_reviews = [note.tomorrow_adjustment for note in self.store.list_review_notes()[:3]]
 
@@ -123,7 +138,7 @@ class PlannerService:
             return existing_plan.energy_score
         return None
 
-    def _load_hard_constraints(self) -> list[str]:
+    def load_hard_constraints(self) -> list[str]:
         profile_facts = self.store.list_profile_facts()
         return [
             fact.field_value
@@ -364,6 +379,112 @@ class PlannerService:
             status=PlanActionStatus.MODIFY_REQUESTED,
             source="telegram",
         )
+
+    def propose_action_edit(
+        self,
+        *,
+        plan_id: str,
+        action_id: str,
+        decision: PlanEditDecision,
+    ) -> PlanModificationProposal:
+        plan = self._ensure_actions(self._require_existing_plan(plan_id).model_copy(deep=True))
+        target_action = next((action for action in plan.actions if action.action_id == action_id), None)
+        if target_action is None:
+            raise PlannerContractError(f"Unknown action_id: {action_id}")
+        target_block = next(
+            (block for block in plan.time_blocks if block.block_id == target_action.linked_block_id),
+            self._match_block_for_action(plan.time_blocks, target_action.label, 1),
+        )
+        blocked = bool(target_block and target_block.locked) or self._is_hard_constraint_label(target_action.label, plan.hard_constraints)
+        updated_top_3 = list(plan.top_3)
+        updated_time_blocks = [block.model_copy(deep=True) for block in plan.time_blocks]
+        updated_admin_tasks = list(plan.admin_tasks)
+        warning: str | None = None
+        summary = decision.rationale or "Подготовил diff для изменения задачи."
+
+        if blocked:
+            warning = "Эта задача упирается в locked block или hard constraints. Автоматически не применяю."
+            return PlanModificationProposal(
+                plan_id=plan.id,
+                action_id=action_id,
+                summary=summary,
+                updated_top_3=updated_top_3,
+                updated_time_blocks=updated_time_blocks,
+                updated_admin_tasks=updated_admin_tasks,
+                blocked_by_hard_constraint=True,
+                warning=warning,
+            )
+
+        if decision.operation == PlanEditOperation.REMOVE:
+            updated_top_3 = [item for item in updated_top_3 if item != target_action.label]
+            updated_time_blocks = [block for block in updated_time_blocks if block.block_id != target_action.linked_block_id]
+            updated_admin_tasks.append(f"Removed from active day: {target_action.label}")
+            summary = f"Уберу `{target_action.label}` из текущего дня и сохраню это как сознательное сокращение."
+
+        elif decision.operation == PlanEditOperation.SHORTEN:
+            updated_time_blocks = [
+                self._shorten_block(block, decision.duration_delta_minutes or 30)
+                if block.block_id == target_action.linked_block_id
+                else block
+                for block in updated_time_blocks
+            ]
+            updated_admin_tasks.append(
+                f"Shortened block for {target_action.label} by {decision.duration_delta_minutes or 30} min"
+            )
+            summary = f"Сокращу `{target_action.label}` и уменьшу объём блока без удаления задачи из фокуса."
+
+        elif decision.operation == PlanEditOperation.SPLIT:
+            parts = decision.split_parts or [target_action.label, f"{target_action.label} — part 2"]
+            updated_top_3 = self._replace_action_with_parts(updated_top_3, target_action.label, parts)
+            updated_time_blocks = self._split_time_blocks(
+                updated_time_blocks,
+                target_action.linked_block_id,
+                parts,
+            )
+            updated_admin_tasks.append(f"Split task into {len(parts)} parts: {', '.join(parts[:3])}")
+            summary = f"Разобью `{target_action.label}` на более лёгкие части и оставлю только следующий шаг в явном фокусе."
+
+        elif decision.operation == PlanEditOperation.MOVE_TOMORROW:
+            updated_top_3 = [item for item in updated_top_3 if item != target_action.label]
+            updated_time_blocks = [block for block in updated_time_blocks if block.block_id != target_action.linked_block_id]
+            carry_label = decision.replacement_label or target_action.label
+            updated_admin_tasks.append(f"Move to tomorrow: {carry_label}")
+            summary = f"Сниму `{target_action.label}` с сегодняшнего дня и перенесу как carry-over на завтра."
+
+        updated_top_3 = updated_top_3[:3]
+        if not updated_top_3:
+            updated_top_3 = ["Keep recovery-first baseline", "Close one admin loop", "Protect energy"]
+        return PlanModificationProposal(
+            plan_id=plan.id,
+            action_id=action_id,
+            summary=summary,
+            updated_top_3=updated_top_3,
+            updated_time_blocks=updated_time_blocks,
+            updated_admin_tasks=updated_admin_tasks,
+            blocked_by_hard_constraint=False,
+            warning=warning,
+        )
+
+    def apply_action_edit(
+        self,
+        *,
+        proposal: PlanModificationProposal,
+        decision: PlanEditDecision,
+    ) -> tuple[DailyPlan, DailyPlan | None]:
+        plan = self._ensure_actions(self._require_existing_plan(proposal.plan_id).model_copy(deep=True))
+        if proposal.blocked_by_hard_constraint:
+            raise PlannerContractError("Blocked proposal cannot be applied")
+        plan.top_3 = proposal.updated_top_3
+        plan.time_blocks = [block.model_copy(deep=True) for block in proposal.updated_time_blocks]
+        plan.admin_tasks = list(proposal.updated_admin_tasks)
+        plan = self._ensure_actions(plan)
+
+        follow_up_plan: DailyPlan | None = None
+        if decision.operation == PlanEditOperation.MOVE_TOMORROW:
+            carry_label = decision.replacement_label or self._action_label(plan, proposal.action_id) or "Carry over"
+            follow_up_plan = self._apply_move_to_tomorrow(carry_label)
+
+        return plan, follow_up_plan
 
     def mutate_tomorrow_plan(
         self,
@@ -648,6 +769,106 @@ class PlannerService:
             return
         plan.top_3[0] = label
 
+    def _replace_action_with_parts(self, items: list[str], original: str, parts: list[str]) -> list[str]:
+        if not items:
+            return parts[:3]
+        replaced: list[str] = []
+        inserted = False
+        for item in items:
+            if item == original and not inserted:
+                replaced.extend(parts[:2])
+                inserted = True
+            else:
+                replaced.append(item)
+        if not inserted:
+            replaced = parts[:2] + replaced
+        deduped: list[str] = []
+        for item in replaced:
+            if item not in deduped:
+                deduped.append(item)
+        return deduped[:3]
+
+    def _split_time_blocks(
+        self,
+        blocks: list[TimeBlock],
+        linked_block_id: str | None,
+        parts: list[str],
+    ) -> list[TimeBlock]:
+        if not linked_block_id:
+            return blocks
+        split_blocks: list[TimeBlock] = []
+        for block in blocks:
+            if block.block_id != linked_block_id:
+                split_blocks.append(block)
+                continue
+            if len(parts) < 2:
+                split_blocks.append(block.model_copy(update={"label": parts[0]}))
+                continue
+            midpoint = self._midpoint_time(block.start, block.end)
+            if midpoint is None:
+                split_blocks.append(block.model_copy(update={"label": parts[0]}))
+                split_blocks.append(
+                    TimeBlock(
+                        label=parts[1],
+                        start=block.end,
+                        end=block.end,
+                        category=block.category,
+                    )
+                )
+                continue
+            split_blocks.append(
+                block.model_copy(update={"label": parts[0], "end": midpoint})
+            )
+            split_blocks.append(
+                TimeBlock(
+                    label=parts[1],
+                    start=midpoint,
+                    end=block.end,
+                    category=block.category,
+                )
+            )
+        return split_blocks
+
+    def _shorten_block(self, block: TimeBlock, delta_minutes: int) -> TimeBlock:
+        end_minutes = self._to_minutes(block.end)
+        start_minutes = self._to_minutes(block.start)
+        if end_minutes is None or start_minutes is None:
+            return block.model_copy(update={"label": f"Shortened: {block.label}"})
+        new_end = max(start_minutes + 15, end_minutes - delta_minutes)
+        return block.model_copy(update={"end": self._from_minutes(new_end)})
+
+    def _midpoint_time(self, start: str, end: str) -> str | None:
+        start_minutes = self._to_minutes(start)
+        end_minutes = self._to_minutes(end)
+        if start_minutes is None or end_minutes is None or end_minutes <= start_minutes:
+            return None
+        return self._from_minutes(start_minutes + ((end_minutes - start_minutes) // 2))
+
+    def _apply_move_to_tomorrow(self, label: str) -> DailyPlan:
+        target_date = date.today() + timedelta(days=1)
+        plan_id = f"daily/{target_date.isoformat()}"
+        existing = self.store.get_daily_plan(plan_id)
+        if existing is None:
+            generated = self.generate_plan_result(target_date=target_date)
+            if not generated.ok or generated.plan is None:
+                raise PlannerContractError("Could not prepare tomorrow plan for move_tomorrow")
+            plan = generated.plan.model_copy(deep=True)
+        else:
+            plan = existing.model_copy(deep=True)
+        if label not in plan.top_3:
+            plan.top_3 = [label] + [item for item in plan.top_3 if item != label]
+            plan.top_3 = plan.top_3[:3]
+        carry_note = f"Carry-over from previous day: {label}"
+        if carry_note not in plan.admin_tasks:
+            plan.admin_tasks.append(carry_note)
+        return self._ensure_actions(plan)
+
+    def _action_label(self, plan: DailyPlan, action_id: str) -> str | None:
+        for action in plan.actions:
+            if action.action_id == action_id:
+                return action.label
+        return None
+
     def _derive_reschedule_label(self, raw_text: str, extraction: MemoryExtraction) -> str | None:
         for task in extraction.tasks:
             if task.status == TaskStatus.OPEN:
@@ -657,6 +878,16 @@ class PlannerService:
         if "обои" in raw_text.lower():
             return "Закрыть главный фокус без перегруза"
         return None
+
+    def _is_hard_constraint_label(self, label: str, hard_constraints: list[str]) -> bool:
+        needle = label.lower().strip()
+        for constraint in hard_constraints:
+            hay = constraint.lower().strip()
+            if not hay:
+                continue
+            if needle in hay or hay in needle:
+                return True
+        return False
 
     def _infer_mutation_energy(self, raw_text: str, energy_hint: int | None) -> int | None:
         if energy_hint is not None:
@@ -715,6 +946,18 @@ class PlannerService:
         if any(token in lowered for token in ("admin", "email", "review", "сообщ", "почт")):
             return "admin"
         return "general"
+
+    @staticmethod
+    def _to_minutes(value: str) -> int | None:
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})", value.strip())
+        if not match:
+            return None
+        return int(match.group(1)) * 60 + int(match.group(2))
+
+    @staticmethod
+    def _from_minutes(value: int) -> str:
+        hours, minutes = divmod(max(0, value), 60)
+        return f"{hours:02d}:{minutes:02d}"
 
     def _normalize_category(self, raw_category: str, label: str) -> str:
         category = raw_category.strip().lower().replace(" ", "_")

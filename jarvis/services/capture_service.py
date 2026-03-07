@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from ..llm_router import LLMRouter
-from ..schemas import CaptureNote, DailyPlan, ExtractedTask, InputKind, IntentType
+from ..schemas import CaptureNote, DailyPlan, ExtractedTask, InputKind, IntentDecision, IntentType
 from ..utils.redaction import Redactor
 from .memory_service import MemoryService
 from .planner_service import PlannerService
@@ -40,8 +40,10 @@ class CaptureService:
         text: str,
         input_kind: InputKind,
         conversation_state=None,
+        raw_ref: str | None = None,
+        decision: IntentDecision | None = None,
     ) -> CaptureProcessResult:
-        decision = self.router.route(text, conversation_state)
+        decision = decision or self.router.route(text, conversation_state)
         note = CaptureNote(
             id=f"capture/{uuid4().hex[:12]}",
             source="telegram",
@@ -50,7 +52,7 @@ class CaptureService:
             intent=decision.primary_intent,
             secondary_intents=decision.secondary_intents,
             suggested_actions=decision.suggested_actions,
-            raw_ref=f"telegram:{chat_id}",
+            raw_ref=raw_ref or f"telegram:{chat_id}",
             raw_excerpt=text,
             requires_confirmation=decision.requires_confirmation,
         )

@@ -11,10 +11,12 @@ from ..obsidian_sync import ObsidianSync
 from ..orchestrator import JarvisOrchestrator
 from ..safety_service import SafetyService
 from ..services.capture_service import CaptureService
+from ..services.help_service import HelpService
 from ..services.memory_service import MemoryService
 from ..services.planner_service import PlannerService
 from ..services.review_service import ReviewService
 from ..services.status_service import StatusService
+from ..services.voice_service import VoiceTranscriptionService
 from ..telegram.handlers.commands import build_router
 from ..telegram.middleware.conversation_state import ConversationStateMiddleware
 from ..utils.redaction import Redactor
@@ -48,6 +50,7 @@ def build_orchestrator() -> JarvisOrchestrator:
         planner_service=planner_service,
     )
     review_service = ReviewService(settings, gateway)
+    voice_service = VoiceTranscriptionService(settings)
     return JarvisOrchestrator(
         store=store,
         sync=sync,
@@ -56,6 +59,8 @@ def build_orchestrator() -> JarvisOrchestrator:
         planner_service=planner_service,
         review_service=review_service,
         status_service=StatusService(settings=settings, store=store, vector_store=vector),
+        help_service=HelpService(settings),
+        voice_service=voice_service,
     )
 
 

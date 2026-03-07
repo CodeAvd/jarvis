@@ -14,10 +14,12 @@ from jarvis.obsidian_sync import ObsidianSync
 from jarvis.orchestrator import JarvisOrchestrator
 from jarvis.safety_service import SafetyService
 from jarvis.services.capture_service import CaptureService
+from jarvis.services.help_service import HelpService
 from jarvis.services.memory_service import MemoryService
 from jarvis.services.planner_service import PlannerService
 from jarvis.services.review_service import ReviewService
 from jarvis.services.status_service import StatusService
+from jarvis.services.voice_service import VoiceTranscriptionService
 from jarvis.utils.redaction import Redactor
 
 
@@ -35,6 +37,7 @@ def settings(tmp_path: Path) -> Settings:
         planner_smoke_status_path=tmp_path / ".data" / "planner_smoke_status.json",
         owner_name="Grigorii Avdeev",
         openrouter_api_key="",
+        openai_api_key="",
     )
     instance.ensure_directories()
     return instance
@@ -91,4 +94,6 @@ def orchestrator(
         planner_service=planner_service,
         review_service=review_service,
         status_service=StatusService(settings=settings, store=store, vector_store=vector_store),
+        help_service=HelpService(settings),
+        voice_service=VoiceTranscriptionService(settings),
     )

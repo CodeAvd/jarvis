@@ -13,9 +13,11 @@ Telegram-first personal assistant with:
 - captures free-text thoughts and writes them into Obsidian + SQLite memory
 - builds recovery-first daily plans with strict typed contracts
 - tracks action status through Telegram inline callbacks
-- generates weekly reflection notes from recent daily reviews
-- reports operator health: tokens, cost, vector/db counts, scanner state, latest LLM failures
+- supports conversational task edits with proposal-first `Modify` flow
+- generates weekly reflection notes with gaps, hypotheses, and linked day notes
+- reports operator health: tokens, cost, vector/db counts, scanner state, maintenance state, latest LLM failures
 - prepares repo-level summaries for scanner waves instead of dumping full source trees into cloud prompts
+- accepts voice memos behind a feature flag and local transcription pipeline
 
 ## Quick Start
 
@@ -62,8 +64,16 @@ uv run python -m jarvis.main
 - `jarvis/` application package
 - `tests/` contract and e2e coverage
 - `vault_templates/` markdown templates
+- `docs/context/` handoff pack for new sessions and new agents
 - `pyproject.toml` packaging and entrypoints
 - `.env.example` public config template
+
+## Phase 4 Highlights
+
+- `Modify` is a proposal-first conversational flow, not a blind mutation
+- `/health` renders a MarkdownV2 dashboard with maintenance actions
+- weekly notes are saved under `Jarvis/Weekly/`
+- voice memos require `VOICE_FEATURE_ENABLED=true` and `OPENAI_API_KEY`
 
 ## Safety and Publishing
 
