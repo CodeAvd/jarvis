@@ -11,6 +11,14 @@ def _repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def _default_obsidian_vault_path() -> Path:
+    return Path.home() / "Documents" / "Obsidian Vault"
+
+
+def _default_seed_source_dir() -> Path:
+    return Path.home() / "study"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -22,6 +30,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     timezone: str = "Europe/Moscow"
     telegram_bot_token: str = ""
+    telegram_owner_user_id: int | None = None
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     default_model: str = "google/gemini-3.1-flash-lite-preview"
@@ -30,13 +39,14 @@ class Settings(BaseSettings):
     review_model: str = "google/gemini-3.1-flash-lite-preview"
     weekly_model: str = "anthropic/claude-4.6-sonnet"
     fallback_model: str = "google/gemini-3.1-flash-lite-preview"
+    judge_model: str = "google/gemini-3.1-flash-lite-preview"
+    live_agent_model: str = "anthropic/claude-haiku-4.5"
     embed_model: str = "local://hash-embedding"
     voice_feature_enabled: bool = False
     openai_api_key: str = ""
     transcription_model: str = "gpt-4o-mini-transcribe"
-    obsidian_vault_path: Path = Field(
-        default=Path("/Users/grisaavdeev/Documents/Obsidian Vault")
-    )
+    obsidian_vault_path: Path = Field(default_factory=_default_obsidian_vault_path)
+    seed_source_dir: Path = Field(default_factory=_default_seed_source_dir)
     vault_namespace: str = "Jarvis"
     data_dir: Path = Field(default_factory=lambda: _repo_root() / ".data")
     sqlite_path: Path = Field(default_factory=lambda: _repo_root() / ".data" / "jarvis.db")
@@ -44,6 +54,8 @@ class Settings(BaseSettings):
     logs_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "logs")
     backups_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "backups")
     audio_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "audio")
+    rebench_artifacts_dir: Path = Field(default_factory=lambda: _repo_root() / ".data" / "rebench" / "runs")
+    sandbox_dockerfile_path: Path = Field(default_factory=lambda: _repo_root() / "Dockerfile.sandbox")
     retry_queue_path: Path = Field(
         default_factory=lambda: _repo_root() / ".data" / "retry_queue.jsonl"
     )
@@ -57,6 +69,17 @@ class Settings(BaseSettings):
     owner_phone: str = ""
     llm_timeout_seconds: int = 45
     llm_max_retries: int = 2
+    sandbox_backend: str = "stub"
+    sandbox_image: str = "python:3.12-slim"
+    sandbox_image_tag: str = "jarvis/rebench-sandbox:latest"
+    sandbox_build_if_missing: bool = True
+    sandbox_timeout_seconds: int = 120
+    sandbox_memory_mb: int = 512
+    sandbox_cpu_count: float = 1.0
+    sandbox_network_enabled: bool = False
+    sandbox_max_attempts: int = 3
+    judge_backoff_base_seconds: float = 1.0
+    judge_backoff_max_seconds: float = 8.0
 
     def ensure_directories(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -64,6 +87,7 @@ class Settings(BaseSettings):
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         self.backups_dir.mkdir(parents=True, exist_ok=True)
         self.audio_dir.mkdir(parents=True, exist_ok=True)
+        self.rebench_artifacts_dir.mkdir(parents=True, exist_ok=True)
         self.obsidian_namespace_path.mkdir(parents=True, exist_ok=True)
 
     @property

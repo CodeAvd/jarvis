@@ -31,6 +31,10 @@ jarvis-bot = "jarvis.telegram.bot:main"
 jarvis-seed-import = "jarvis.scripts.seed_importer:main"
 jarvis-config-check = "jarvis.scripts.config_check:main"
 jarvis-planner-smoke = "jarvis.scripts.planner_smoke:main"
+jarvis-llm-judge-example = "jarvis.scripts.llm_judge_example:main"
+jarvis-sandbox-runner-example = "jarvis.scripts.sandbox_runner_example:main"
+jarvis-backbone-eval-example = "jarvis.scripts.backbone_eval_example:main"
+jarvis-backbone-eval = "jarvis.scripts.backbone_eval:main"
 
 [tool.setuptools.packages.find]
 include = ["jarvis*"]
@@ -38,3 +42,4 @@ include = ["jarvis*"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+norecursedirs = ["tests/fixtures"]

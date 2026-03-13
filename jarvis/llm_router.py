@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, timedelta
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -15,6 +16,7 @@ from .schemas import (
     PlanEditOperation,
     SuggestedActionType,
 )
+from .utils.redaction import Redactor
 
 
 class _RouterResponse(BaseModel):
@@ -57,8 +59,9 @@ class LLMRouter:
     SPLIT_RE = re.compile(r"\b(на|into)\s*(\d)\s*(част|parts?)\b", re.IGNORECASE)
     QUOTED_PARTS_RE = re.compile(r"\"([^\"]+)\"|'([^']+)'")
 
-    def __init__(self, gateway: LLMGateway) -> None:
+    def __init__(self, gateway: LLMGateway, redactor: Redactor) -> None:
         self.gateway = gateway
+        self.redactor = redactor
 
     def route(self, text: str, state: ConversationState | None = None) -> IntentDecision:
         deterministic = self._deterministic_route(text, state)
@@ -250,6 +253,7 @@ class LLMRouter:
         return None
 
     def _llm_route(self, text: str) -> IntentDecision:
+        redacted_text = self.redactor.redact_for_cloud(text).redacted_text
         response = self.gateway.complete_structured(
             messages=[
                 {
@@ -260,7 +264,7 @@ class LLMRouter:
                         "Prefer JOURNAL_ENTRY unless the message clearly changes schedule, metrics, habits, profile, or is emergency."
                     ),
                 },
-                {"role": "user", "content": text},
+                {"role": "user", "content": redacted_text},
             ],
             response_model=_RouterResponse,
             model_alias="router_model",
@@ -269,6 +273,8 @@ class LLMRouter:
         return IntentDecision.model_validate(response.model_dump())
 
     def _llm_plan_edit(self, text: str, context: dict[str, object]) -> PlanEditDecision:
+        redacted_text = self.redactor.redact_for_cloud(text).redacted_text
+        redacted_context = self._redact_context(context)
         response = self.gateway.complete_structured(
             messages=[
                 {
@@ -282,8 +288,8 @@ class LLMRouter:
                 {
                     "role": "user",
                     "content": (
-                        f"Context: {context}\n"
-                        f"User edit request: {text}"
+                        f"Context: {redacted_context}\n"
+                        f"User edit request: {redacted_text}"
                     ),
                 },
             ],
@@ -324,3 +330,12 @@ class LLMRouter:
         if text.strip():
             return [f"{fallback_label} — part 1", f"{text.strip()}"]
         return []
+
+    def _redact_context(self, value: Any) -> Any:
+        if isinstance(value, str):
+            return self.redactor.redact_for_cloud(value).redacted_text
+        if isinstance(value, dict):
+            return {str(key): self._redact_context(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._redact_context(item) for item in value]
+        return value

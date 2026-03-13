@@ -212,7 +212,7 @@ class ReviewService:
     def _workspace_plan_excerpt(self) -> str:
         candidates = [
             self.settings.repo_root / "PLAN.md",
-            Path("/Users/grisaavdeev/study/PLAN.md"),
+            self.settings.seed_source_dir / "PLAN.md",
         ]
         for path in candidates:
             if not path.exists():

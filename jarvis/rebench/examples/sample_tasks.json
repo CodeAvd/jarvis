@@ -1,0 +1,139 @@
+[
+  {
+    "task_id": "sample-pass",
+    "title": "No-op passing task",
+    "problem_statement": "Keep the sample workspace healthy and verify sandbox plumbing.",
+    "workspace_source": "tests/fixtures/rebench/sample_workspace",
+    "agent_command": "python -c \"print('agent completed without edits')\"",
+    "setup_commands": [],
+    "target_test_commands": [
+      "python -m unittest tests.test_target"
+    ],
+    "regression_test_commands": [
+      "python -m unittest tests.test_regression"
+    ],
+    "interface_contract": {
+      "entrypoints": [
+        "app/math_ops.py:add"
+      ],
+      "expected_outputs": [
+        "Target and regression suites stay green."
+      ],
+      "invariants": [
+        "Addition remains commutative."
+      ],
+      "forbidden_changes": [
+        "Do not rename exported functions."
+      ]
+    },
+    "risk_tags": [
+      "sample",
+      "math"
+    ],
+    "context_dependencies": [
+      {
+        "path": "app/math_ops.py",
+        "module": "app.math_ops",
+        "reason": "Primary module under evaluation."
+      },
+      {
+        "path": "tests/test_regression.py",
+        "module": "tests.test_regression",
+        "reason": "Regression coverage for addition semantics."
+      }
+    ],
+    "max_attempts": 3,
+    "stub_simulations": [
+      null
+    ]
+  },
+  {
+    "task_id": "sample-retry-pass",
+    "title": "Repairable task",
+    "problem_statement": "Demonstrate retry flow where the first target run fails but the second passes.",
+    "workspace_source": "tests/fixtures/rebench/sample_workspace",
+    "agent_command": "python -c \"print('retry-capable agent execution')\"",
+    "setup_commands": [],
+    "target_test_commands": [
+      "python -m unittest tests.test_target"
+    ],
+    "regression_test_commands": [
+      "python -m unittest tests.test_regression"
+    ],
+    "interface_contract": {
+      "entrypoints": [
+        "app/math_ops.py:add"
+      ],
+      "expected_outputs": [
+        "Second attempt passes after a retry."
+      ],
+      "invariants": [
+        "Regression test stays green."
+      ],
+      "forbidden_changes": [
+        "Do not remove test files."
+      ]
+    },
+    "risk_tags": [
+      "sample",
+      "retry"
+    ],
+    "context_dependencies": [
+      {
+        "path": "app/math_ops.py",
+        "module": "app.math_ops",
+        "reason": "Function under repair."
+      }
+    ],
+    "max_attempts": 3,
+    "stub_simulations": [
+      "test_failure",
+      null
+    ]
+  },
+  {
+    "task_id": "sample-fail",
+    "title": "Terminal task",
+    "problem_statement": "Demonstrate fail-after-budget when the sandbox keeps returning syntax errors.",
+    "workspace_source": "tests/fixtures/rebench/sample_workspace",
+    "agent_command": "python -c \"print('broken agent execution')\"",
+    "setup_commands": [],
+    "target_test_commands": [
+      "python -m unittest tests.test_target"
+    ],
+    "regression_test_commands": [
+      "python -m unittest tests.test_regression"
+    ],
+    "interface_contract": {
+      "entrypoints": [
+        "app/math_ops.py:add"
+      ],
+      "expected_outputs": [
+        "Task should fail after the retry budget is exhausted."
+      ],
+      "invariants": [
+        "Regression result should not be accepted while red."
+      ],
+      "forbidden_changes": [
+        "Do not bypass tests."
+      ]
+    },
+    "risk_tags": [
+      "sample",
+      "failure"
+    ],
+    "context_dependencies": [
+      {
+        "path": "app/math_ops.py",
+        "module": "app.math_ops",
+        "reason": "Touched module."
+      }
+    ],
+    "max_attempts": 3,
+    "stub_simulations": [
+      "syntax_error",
+      "syntax_error",
+      "syntax_error"
+    ]
+  }
+]

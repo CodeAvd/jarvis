@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 
 
 def test_modify_happy_path_updates_sqlite_and_note(orchestrator, store):
@@ -68,6 +69,39 @@ def test_voice_disabled_path_returns_controlled_message(orchestrator, settings):
 
     assert response.kind == "voice_error"
     assert "текстом" in response.text.lower()
+
+
+def test_capture_note_persists_telegram_provenance(orchestrator, store):
+    response = orchestrator.handle_text(
+        "capture-chat",
+        "запомни это как заметку",
+        source_user_id="123456",
+        source_message_id=88,
+    )
+
+    assert response.kind == "capture"
+    note = store.list_capture_notes()[0]
+    assert note.raw_ref == "telegram:chat:capture-chat:message:88"
+    assert note.source_chat_id == "capture-chat"
+    assert note.source_user_id == "123456"
+    assert note.source_message_id == 88
+
+
+def test_voice_capture_persists_audio_ref_and_telegram_ids(orchestrator, store, settings):
+    response = orchestrator.handle_voice(
+        "voice-chat",
+        transcript="запомни это как голосовую заметку",
+        raw_ref=str(settings.audio_dir / "inbox" / "voice.ogg"),
+        source_user_id="555",
+        source_message_id=17,
+    )
+
+    assert response.kind == "capture"
+    note = store.list_capture_notes()[0]
+    assert Path(note.raw_ref).name == "voice.ogg"
+    assert note.source_chat_id == "voice-chat"
+    assert note.source_user_id == "555"
+    assert note.source_message_id == 17
 
 
 def test_modify_hard_constraint_path_returns_proposal_only(orchestrator, store):

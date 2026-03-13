@@ -41,9 +41,16 @@ class CaptureService:
         input_kind: InputKind,
         conversation_state=None,
         raw_ref: str | None = None,
+        source_user_id: str | None = None,
+        source_message_id: int | None = None,
         decision: IntentDecision | None = None,
     ) -> CaptureProcessResult:
         decision = decision or self.router.route(text, conversation_state)
+        stable_raw_ref = raw_ref or (
+            f"telegram:chat:{chat_id}:message:{source_message_id}"
+            if source_message_id is not None
+            else f"telegram:{chat_id}"
+        )
         note = CaptureNote(
             id=f"capture/{uuid4().hex[:12]}",
             source="telegram",
@@ -52,8 +59,11 @@ class CaptureService:
             intent=decision.primary_intent,
             secondary_intents=decision.secondary_intents,
             suggested_actions=decision.suggested_actions,
-            raw_ref=raw_ref or f"telegram:{chat_id}",
+            raw_ref=stable_raw_ref,
             raw_excerpt=text,
+            source_chat_id=chat_id,
+            source_user_id=source_user_id,
+            source_message_id=source_message_id,
             requires_confirmation=decision.requires_confirmation,
         )
         redaction = self.redactor.redact_for_cloud(text)

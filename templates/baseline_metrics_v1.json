@@ -1,0 +1,10 @@
+{
+  "baseline_period": "last_30_days",
+  "ctr_48h": 0.055,
+  "avd_48h": 265.0,
+  "retention_30s": 0.48,
+  "guardrail_thresholds": {
+    "avd_max_drop_pct": 0.03,
+    "retention30_max_drop_pct": 0.05
+  }
+}

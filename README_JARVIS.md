@@ -12,6 +12,7 @@ Telegram-first personal assistant with:
 
 1. Create `.env` from `.env.example`.
    Keep `UV_NO_EDITABLE=1` in the root `.env` so `uv run` keeps console scripts stable.
+   Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_USER_ID` for private Telegram access.
 2. Install dependencies:
 
 ```bash
@@ -57,6 +58,7 @@ uv run python -m jarvis.telegram.bot
 - `jarvis/db_sqlite.py`: SQLite migrations and typed CRUD
 - `jarvis/obsidian_sync.py`: markdown frontmatter sync with locking and retry queue
 - `jarvis/llm_gateway.py`: LiteLLM + Instructor gateway
+- `jarvis/rebench/`: isolated SWE-rebench evaluation package with judges, sandbox runner, and backbone metrics
 - `jarvis/services/`: capture, memory, planner, review, ingestion
 - `jarvis/telegram/`: aiogram bot, handlers, FSM middleware
 - `jarvis/scripts/seed_importer.py`: seed import from local profile and study docs
@@ -79,6 +81,7 @@ The implementation currently covers the working local MVP:
 - heuristic planner/review fallbacks when OpenRouter is not configured
 - staged file scanner and local vector memory
 - voice transcription behind a feature flag using the OpenAI transcription API
+- single-owner Telegram gating with redacted LLM routing for cloud calls
 
 ## Operator Checklist
 
@@ -86,5 +89,9 @@ The implementation currently covers the working local MVP:
 - Live planner gate: `uv run python -m jarvis.scripts.planner_smoke`
 - Dry-run import review: `uv run python -m jarvis.scripts.seed_importer --dry-run`
 - Real import only after smoke passes: `uv run python -m jarvis.scripts.seed_importer`
+- Rebench judge smoke: `uv run python -m jarvis.scripts.llm_judge_example --stub`
+- Rebench sandbox smoke: `uv run python -m jarvis.scripts.sandbox_runner_example --backend stub`
+- Rebench backbone smoke: `uv run python -m jarvis.scripts.backbone_eval_example --stub-judge`
+- Docker live eval is deferred until Docker Desktop or the Linux VPS/OpenHands host is available
 - Bot logs and LLM failures: `.data/logs/llm_errors.jsonl`, `.data/logs/planner_failures.jsonl`
 - Stop manual local run: `Ctrl+C`

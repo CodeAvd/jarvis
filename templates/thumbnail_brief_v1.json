@@ -1,0 +1,28 @@
+{
+  "video_id": "VID_2026_03_001",
+  "publish_date": "2026-03-05",
+  "audience": "Creators, founders, growth marketers interested in AI productivity",
+  "topic": "AI automation stack for solo creators",
+  "promise": "Show practical stack to produce faster without quality loss",
+  "title_options": [
+    "I Rebuilt My Content Stack",
+    "AI Workflow That Saves 10 Hours",
+    "From Chaos to System in 1 Week"
+  ],
+  "do_not_claim": [
+    "Guaranteed viral growth",
+    "Instant monetization",
+    "Zero effort success"
+  ],
+  "emotion_targets": [
+    "shock",
+    "curiosity",
+    "urgency"
+  ],
+  "palette": [
+    "#FF3B30",
+    "#FFFFFF",
+    "#111111"
+  ],
+  "text_overlay_limit_words": 5
+}

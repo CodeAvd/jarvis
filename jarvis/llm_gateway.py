@@ -36,22 +36,32 @@ class LLMGateway:
         response_model: type[T],
         model_alias: str = "default_model",
         metadata: dict[str, Any] | None = None,
+        temperature: float | None = None,
+        response_format: dict[str, Any] | None = None,
+        extra_completion_kwargs: dict[str, Any] | None = None,
     ) -> T:
         if not self.is_available():
             raise RuntimeError("LLM gateway is not configured")
 
         model_name = self._normalize_model_name(getattr(self.settings, model_alias))
         started = time.monotonic()
+        completion_kwargs: dict[str, Any] = {
+            "model": model_name,
+            "messages": messages,
+            "response_model": response_model,
+            "api_key": self.settings.openrouter_api_key,
+            "base_url": self.settings.openrouter_base_url,
+            "max_retries": self.settings.llm_max_retries,
+            "timeout": self.settings.llm_timeout_seconds,
+        }
+        if temperature is not None:
+            completion_kwargs["temperature"] = temperature
+        if response_format is not None:
+            completion_kwargs["response_format"] = response_format
+        if extra_completion_kwargs:
+            completion_kwargs.update(extra_completion_kwargs)
         try:
-            parsed = self.client.chat.completions.create(
-                model=model_name,
-                messages=messages,
-                response_model=response_model,
-                api_key=self.settings.openrouter_api_key,
-                base_url=self.settings.openrouter_base_url,
-                max_retries=self.settings.llm_max_retries,
-                timeout=self.settings.llm_timeout_seconds,
-            )
+            parsed = self.client.chat.completions.create(**completion_kwargs)
         except Exception as exc:
             append_jsonl(
                 self.settings.logs_dir / "llm_errors.jsonl",
@@ -59,6 +69,8 @@ class LLMGateway:
                     "model": model_name,
                     "model_alias": model_alias,
                     "metadata": metadata or {},
+                    "temperature": temperature,
+                    "response_format": response_format,
                     "error": str(exc),
                 },
             )
@@ -71,6 +83,8 @@ class LLMGateway:
                 "model_alias": model_alias,
                 "duration_ms": duration_ms,
                 "metadata": metadata or {},
+                "temperature": temperature,
+                "response_format": response_format,
                 "response_type": response_model.__name__,
             },
         )

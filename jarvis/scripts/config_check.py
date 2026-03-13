@@ -7,6 +7,7 @@ def main() -> None:
     settings = get_settings()
     checks = {
         "bot_token_present": bool(settings.telegram_bot_token),
+        "bot_owner_present": settings.telegram_owner_user_id is not None,
         "openrouter_present": bool(settings.openrouter_api_key),
         "vault_exists": settings.obsidian_vault_path.exists(),
         "sqlite_parent_exists": settings.sqlite_path.parent.exists(),

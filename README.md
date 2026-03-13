@@ -22,6 +22,7 @@ Telegram-first personal assistant with:
 ## Quick Start
 
 1. Create `.env` from `.env.example`.
+   Set both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_USER_ID` for the private bot mode.
 2. Install dependencies:
 
 ```bash
@@ -63,8 +64,10 @@ uv run python -m jarvis.main
 
 - `jarvis/` application package
 - `tests/` contract and e2e coverage
+- `jarvis/rebench/` isolated SWE-rebench evaluation layer for judges, sandboxing, and backbone metrics
 - `vault_templates/` markdown templates
 - `docs/context/` handoff pack for new sessions and new agents
+- `docs/09_v0_frontend_dashboard_guide.md` practical guide for briefing `v0` on beautiful sites and dashboards
 - `pyproject.toml` packaging and entrypoints
 - `.env.example` public config template
 
@@ -79,5 +82,20 @@ uv run python -m jarvis.main
 
 - `.env` and runtime `.data/*` are local-only and must never be committed
 - usage and error logs are stored locally in `.data/logs/`
+- Telegram bot runs in single-owner mode; unauthorized updates are ignored and logged locally
 - scanner summaries are local-first and avoid full source uploads
 - public GitHub publication should include only Jarvis-relevant files
+
+## Rebench Smoke Checks
+
+```bash
+uv run python -m jarvis.scripts.llm_judge_example --stub
+uv run python -m jarvis.scripts.sandbox_runner_example --backend stub
+uv run python -m jarvis.scripts.backbone_eval_example --stub-judge
+```
+
+## Rebench Live Eval
+
+- live eval is deferred until Docker Desktop is installed locally or the Linux VPS/OpenHands host is ready
+- the curated live fixture lives under `tests/fixtures/rebench/live_iso8601_bug/`
+- all run artifacts are written to `.data/rebench/runs/`

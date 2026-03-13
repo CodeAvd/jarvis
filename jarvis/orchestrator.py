@@ -69,17 +69,46 @@ class JarvisOrchestrator:
         self.help_service = help_service
         self.voice_service = voice_service
 
-    def handle_text(self, chat_id: str, text: str) -> OrchestratorResponse:
-        return self._handle_user_input(chat_id=chat_id, text=text, input_kind=InputKind.TEXT)
+    def handle_text(
+        self,
+        chat_id: str,
+        text: str,
+        *,
+        source_user_id: str | None = None,
+        source_message_id: int | None = None,
+    ) -> OrchestratorResponse:
+        return self._handle_user_input(
+            chat_id=chat_id,
+            text=text,
+            input_kind=InputKind.TEXT,
+            source_user_id=source_user_id,
+            source_message_id=source_message_id,
+        )
 
-    def handle_voice(self, chat_id: str, *, transcript: str | None, raw_ref: str, error: str | None = None) -> OrchestratorResponse:
+    def handle_voice(
+        self,
+        chat_id: str,
+        *,
+        transcript: str | None,
+        raw_ref: str,
+        error: str | None = None,
+        source_user_id: str | None = None,
+        source_message_id: int | None = None,
+    ) -> OrchestratorResponse:
         if error or not transcript:
             return OrchestratorResponse(
                 text="Не смог получить transcript из голосового. Аудио сохранено локально, но план не менял. Повтори коротко текстом.",
                 kind="voice_error",
                 payload={"raw_ref": raw_ref, "error": error or "empty_transcript"},
             )
-        return self._handle_user_input(chat_id=chat_id, text=transcript, input_kind=InputKind.VOICE, raw_ref=raw_ref)
+        return self._handle_user_input(
+            chat_id=chat_id,
+            text=transcript,
+            input_kind=InputKind.VOICE,
+            raw_ref=raw_ref,
+            source_user_id=source_user_id,
+            source_message_id=source_message_id,
+        )
 
     def _handle_user_input(
         self,
@@ -88,6 +117,8 @@ class JarvisOrchestrator:
         text: str,
         input_kind: InputKind,
         raw_ref: str | None = None,
+        source_user_id: str | None = None,
+        source_message_id: int | None = None,
     ) -> OrchestratorResponse:
         state = self.store.get_conversation_state(chat_id)
         safety_event = self.safety.analyze(text, local_excerpt_ref=f"telegram:{chat_id}")
@@ -155,6 +186,8 @@ class JarvisOrchestrator:
             input_kind=input_kind,
             conversation_state=state,
             raw_ref=raw_ref,
+            source_user_id=source_user_id,
+            source_message_id=source_message_id,
             decision=decision,
         )
         if capture.mutated_plan is not None:

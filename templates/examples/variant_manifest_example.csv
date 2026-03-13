@@ -1,0 +1,4 @@
+variant_id,video_id,concept_id,emotion_type,text_overlay,generator,editor,file_path,created_at
+VAR_A,VID_2026_03_001,conceptA,shock,This changed everything,Midjourney,Canva,thumbnails/VID_2026_03_001/variants/THM_VID_2026_03_001_conceptA_shock_v1.png,2026-03-02T18:00:00Z
+VAR_B,VID_2026_03_001,conceptA,curiosity,The hidden trick,Midjourney,Canva,thumbnails/VID_2026_03_001/variants/THM_VID_2026_03_001_conceptA_curiosity_v1.png,2026-03-02T18:10:00Z
+VAR_C,VID_2026_03_001,conceptA,urgency,Do this now,Midjourney,Canva,thumbnails/VID_2026_03_001/variants/THM_VID_2026_03_001_conceptA_urgency_v1.png,2026-03-02T18:20:00Z

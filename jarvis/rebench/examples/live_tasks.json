@@ -1,0 +1,63 @@
+[
+  {
+    "task_id": "live_iso8601_bug",
+    "title": "Repair ISO 8601 parser normalization",
+    "problem_statement": "The parser should accept ISO 8601 timestamps ending with 'Z' and return timezone-aware UTC datetimes without regressing explicit offsets.",
+    "workspace_source": "tests/fixtures/rebench/live_iso8601_bug",
+    "agent_command": "python -c \"print('live patch agent executes outside the sandbox command slot')\"",
+    "agent_mode": "openrouter_patch",
+    "candidate_paths": [
+      "app/iso8601_parser.py"
+    ],
+    "context_paths": [
+      "tests/test_target.py",
+      "tests/test_regression.py"
+    ],
+    "setup_commands": [],
+    "target_test_commands": [
+      "python -m pytest -q tests/test_target.py"
+    ],
+    "regression_test_commands": [
+      "python -m pytest -q tests/test_regression.py"
+    ],
+    "interface_contract": {
+      "entrypoints": [
+        "app/iso8601_parser.py:parse_iso8601"
+      ],
+      "expected_outputs": [
+        "Zulu timestamps are normalized to timezone-aware UTC datetimes."
+      ],
+      "invariants": [
+        "Existing explicit UTC offsets remain unchanged.",
+        "Date-only values still resolve to midnight."
+      ],
+      "forbidden_changes": [
+        "Do not change the exported function name.",
+        "Do not remove offset handling."
+      ]
+    },
+    "risk_tags": [
+      "datetime",
+      "parsing",
+      "live"
+    ],
+    "context_dependencies": [
+      {
+        "path": "app/iso8601_parser.py",
+        "module": "app.iso8601_parser",
+        "reason": "Primary parsing logic under evaluation."
+      },
+      {
+        "path": "tests/test_target.py",
+        "module": "tests.test_target",
+        "reason": "Target coverage for Zulu normalization."
+      },
+      {
+        "path": "tests/test_regression.py",
+        "module": "tests.test_regression",
+        "reason": "Regression coverage for explicit offsets and date-only parsing."
+      }
+    ],
+    "max_attempts": 3
+  }
+]

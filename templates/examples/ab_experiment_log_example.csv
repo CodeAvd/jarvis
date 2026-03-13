@@ -1,0 +1,2 @@
+experiment_id,video_id,variant_a,variant_b,variant_c,start_ts,end_ts,winner,watch_time_share,ctr_48h,avd_48h,retention_30s,decision_reason
+EXP_2026_03_001,VID_2026_03_001,VAR_A,VAR_B,VAR_C,2026-03-05T10:00:00Z,2026-03-07T10:00:00Z,VAR_A,0.54,0.073,257,0.46,winner

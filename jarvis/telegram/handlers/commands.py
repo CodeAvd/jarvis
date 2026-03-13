@@ -22,9 +22,15 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
     router = Router()
     settings = get_settings()
 
+    def _text_kwargs(message: Message) -> dict[str, str | int]:
+        return {
+            "source_user_id": str(message.from_user.id) if message.from_user else None,
+            "source_message_id": message.message_id,
+        }
+
     @router.message(CommandStart())
     async def handle_start(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), "/start")
+        response = orchestrator.handle_text(str(message.chat.id), "/start", **_text_kwargs(message))
         await message.answer(
             response.text,
             parse_mode=response.parse_mode,
@@ -33,7 +39,7 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
 
     @router.message(Command("help"))
     async def handle_help(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), "/help")
+        response = orchestrator.handle_text(str(message.chat.id), "/help", **_text_kwargs(message))
         await message.answer(
             response.text,
             parse_mode=response.parse_mode,
@@ -42,7 +48,7 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
 
     @router.message(Command("plan"))
     async def handle_plan(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), "/plan")
+        response = orchestrator.handle_text(str(message.chat.id), "/plan", **_text_kwargs(message))
         await message.answer(
             response.text,
             parse_mode=response.parse_mode,
@@ -51,17 +57,21 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
 
     @router.message(Command("checkin"))
     async def handle_checkin(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), "/checkin")
+        response = orchestrator.handle_text(str(message.chat.id), "/checkin", **_text_kwargs(message))
         await message.answer(response.text, parse_mode=response.parse_mode, reply_markup=_reply_markup(response))
 
     @router.message(Command("review"))
     async def handle_review(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), message.text or "/review")
+        response = orchestrator.handle_text(str(message.chat.id), message.text or "/review", **_text_kwargs(message))
         await message.answer(response.text, parse_mode=response.parse_mode, reply_markup=_reply_markup(response))
 
     @router.message(Command("log"))
     async def handle_log(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), (message.text or "").replace("/log", "", 1).strip())
+        response = orchestrator.handle_text(
+            str(message.chat.id),
+            (message.text or "").replace("/log", "", 1).strip(),
+            **_text_kwargs(message),
+        )
         await message.answer(response.text, parse_mode=response.parse_mode, reply_markup=_reply_markup(response))
 
     @router.message(Command("profile"))
@@ -70,7 +80,7 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
 
     @router.message(Command("weekly"))
     async def handle_weekly(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), "/weekly")
+        response = orchestrator.handle_text(str(message.chat.id), "/weekly", **_text_kwargs(message))
         await message.answer(response.text, parse_mode=response.parse_mode, reply_markup=_reply_markup(response))
 
     @router.message(Command("focus"))
@@ -79,7 +89,7 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
 
     @router.message(Command("health"))
     async def handle_health(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), "/health")
+        response = orchestrator.handle_text(str(message.chat.id), "/health", **_text_kwargs(message))
         await message.answer(response.text, parse_mode=response.parse_mode, reply_markup=_reply_markup(response))
 
     @router.callback_query()
@@ -118,6 +128,8 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
             transcript=transcript,
             raw_ref=str(audio_path),
             error=error,
+            source_user_id=str(message.from_user.id) if message.from_user else None,
+            source_message_id=message.message_id,
         )
         await message.answer(
             response.text,
@@ -127,7 +139,7 @@ def build_router(orchestrator: JarvisOrchestrator) -> Router:
 
     @router.message()
     async def handle_free_text(message: Message) -> None:
-        response = orchestrator.handle_text(str(message.chat.id), message.text or "")
+        response = orchestrator.handle_text(str(message.chat.id), message.text or "", **_text_kwargs(message))
         await message.answer(
             response.text,
             parse_mode=response.parse_mode,

@@ -33,9 +33,11 @@ def settings(tmp_path: Path) -> Settings:
         chroma_path=tmp_path / ".data" / "chroma",
         logs_dir=tmp_path / ".data" / "logs",
         backups_dir=tmp_path / ".data" / "backups",
+        rebench_artifacts_dir=tmp_path / ".data" / "rebench" / "runs",
         retry_queue_path=tmp_path / ".data" / "retry_queue.jsonl",
         planner_smoke_status_path=tmp_path / ".data" / "planner_smoke_status.json",
         owner_name="Grigorii Avdeev",
+        telegram_owner_user_id=777000,
         openrouter_api_key="",
         openai_api_key="",
     )
@@ -64,12 +66,18 @@ def gateway(settings: Settings, store: SQLiteStore) -> LLMGateway:
 
 
 @pytest.fixture()
+def redactor(settings: Settings) -> Redactor:
+    return Redactor(settings)
+
+
+@pytest.fixture()
 def orchestrator(
     settings: Settings,
     store: SQLiteStore,
     sync: ObsidianSync,
     gateway: LLMGateway,
     vector_store: MemoryVectorStore,
+    redactor: Redactor,
 ) -> JarvisOrchestrator:
     planner_service = PlannerService(settings=settings, gateway=gateway, store=store)
     memory_service = MemoryService(
@@ -80,8 +88,8 @@ def orchestrator(
         vector_store=vector_store,
     )
     capture_service = CaptureService(
-        router=LLMRouter(gateway),
-        redactor=Redactor(settings),
+        router=LLMRouter(gateway, redactor),
+        redactor=redactor,
         memory_service=memory_service,
         planner_service=planner_service,
     )

@@ -182,6 +182,9 @@ class CaptureNote(BaseNote):
     suggested_actions: list[SuggestedActionType] = Field(default_factory=list)
     raw_ref: str = ""
     raw_excerpt: str = ""
+    source_chat_id: str | None = None
+    source_user_id: str | None = None
+    source_message_id: int | None = None
     mood: str | None = None
     energy_score: int | None = None
     people: list[str] = Field(default_factory=list)

@@ -61,12 +61,13 @@ def main() -> None:
     store = SQLiteStore(settings.sqlite_path)
     sync = ObsidianSync(settings, store)
     vector = MemoryVectorStore(settings)
+    seed_dir = settings.seed_source_dir
 
     sources = [
-        (Path("/Users/grisaavdeev/study/owner_profile.md"), "identity"),
-        (Path("/Users/grisaavdeev/study/PLAN.md"), "hard_constraint"),
-        (Path("/Users/grisaavdeev/study/RULES.md"), "hard_constraint"),
-        (Path("/Users/grisaavdeev/study/DAILY_QUEUE.md"), "hard_constraint"),
+        (seed_dir / "owner_profile.md", "identity"),
+        (seed_dir / "PLAN.md", "hard_constraint"),
+        (seed_dir / "RULES.md", "hard_constraint"),
+        (seed_dir / "DAILY_QUEUE.md", "hard_constraint"),
     ]
     imported = 0
     for path, category in sources:
