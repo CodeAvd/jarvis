@@ -13,6 +13,7 @@ Telegram-first personal assistant with:
 1. Create `.env` from `.env.example`.
    Keep `UV_NO_EDITABLE=1` in the root `.env` so `uv run` keeps console scripts stable.
    Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_USER_ID` for private Telegram access.
+   The sample paths are repo-relative, so the same `.env` works from macOS, Linux, and Windows shells when you run commands from the repo root.
 2. Install dependencies:
 
 ```bash
@@ -64,6 +65,7 @@ uv run python -m jarvis.telegram.bot
 - `jarvis/scripts/seed_importer.py`: seed import from local profile and study docs
 - `jarvis/scripts/config_check.py`: config/env health check
 - `jarvis/scripts/planner_smoke.py`: strict live planner smoke gate
+- `docs/09_v0_frontend_dashboard_guide.md`: practical guide for briefing `v0` on beautiful sites and dashboards
 - `tests/`: offline contract and behavior tests
 - `docs/context/`: handoff pack and session bootstrap docs
 

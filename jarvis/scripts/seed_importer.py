@@ -61,14 +61,8 @@ def main() -> None:
     store = SQLiteStore(settings.sqlite_path)
     sync = ObsidianSync(settings, store)
     vector = MemoryVectorStore(settings)
-    seed_dir = settings.seed_source_dir
 
-    sources = [
-        (seed_dir / "owner_profile.md", "identity"),
-        (seed_dir / "PLAN.md", "hard_constraint"),
-        (seed_dir / "RULES.md", "hard_constraint"),
-        (seed_dir / "DAILY_QUEUE.md", "hard_constraint"),
-    ]
+    sources = _discover_sources(settings)
     imported = 0
     for path, category in sources:
         if not path.exists():
@@ -94,6 +88,26 @@ def _assert_planner_smoke_gate(settings, *, dry_run: bool) -> None:
         raise SystemExit(
             "Planner smoke gate failed. Real seed import is blocked until live planner reaches the required success bar."
         )
+
+
+def _discover_sources(settings) -> list[tuple[Path, str]]:
+    specs = [
+        ("owner_profile.md", "identity"),
+        ("PLAN.md", "hard_constraint"),
+        ("RULES.md", "hard_constraint"),
+        ("DAILY_QUEUE.md", "hard_constraint"),
+    ]
+    roots = [settings.repo_root, settings.seed_source_dir]
+    sources: list[tuple[Path, str]] = []
+
+    for filename, category in specs:
+        for root in roots:
+            candidate = root / filename
+            if candidate.exists():
+                sources.append((candidate, category))
+                break
+
+    return sources
 
 
 if __name__ == "__main__":

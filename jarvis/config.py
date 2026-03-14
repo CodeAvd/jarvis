@@ -12,7 +12,7 @@ def _repo_root() -> Path:
 
 
 def _default_obsidian_vault_path() -> Path:
-    return Path.home() / "Documents" / "Obsidian Vault"
+    return _repo_root() / ".data" / "obsidian-vault"
 
 
 def _default_seed_source_dir() -> Path:

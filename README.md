@@ -23,6 +23,7 @@ Telegram-first personal assistant with:
 
 1. Create `.env` from `.env.example`.
    Set both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_OWNER_USER_ID` for the private bot mode.
+   The sample paths are repo-relative, so the same `.env` works from macOS, Linux, and Windows shells when you run commands from the repo root.
 2. Install dependencies:
 
 ```bash

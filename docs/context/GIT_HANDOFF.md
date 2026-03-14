@@ -18,6 +18,9 @@
 - `README_JARVIS.md`
 - `.env.example`
 - `.gitignore`
+- `.gitattributes`
+- `.dockerignore`
+- `Dockerfile.sandbox`
 - `pyproject.toml`
 - `uv.lock`
 
